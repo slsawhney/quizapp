@@ -6,6 +6,7 @@ import com.foodelthy.quizapp.question.model.dto.AnswerWrapper;
 import com.foodelthy.quizapp.question.model.dto.QuestionWrapper;
 import com.foodelthy.quizapp.question.repository.QuestionRepository;
 import com.foodelthy.quizapp.quiz.model.Quiz;
+import com.foodelthy.quizapp.quiz.model.dto.QuizResponse;
 import com.foodelthy.quizapp.quiz.model.dto.QuizWrapper;
 import com.foodelthy.quizapp.quiz.repository.QuizRepository;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -13,10 +14,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Service;
 
-import java.util.ArrayList;
-import java.util.Collections;
-import java.util.List;
-import java.util.Optional;
+import java.util.*;
 import java.util.stream.Collectors;
 
 @Service
@@ -68,5 +66,38 @@ public class QuizService {
         QuizWrapper quizForUser = new QuizWrapper(quiz.get().getId(), quiz.get().getTitle(), questionsForUser);
 
         return ResponseEntity.ok(List.of(quizForUser));
+    }
+
+    public ResponseEntity<Integer> getQuizQuestionsWithCorrectAnswer(Long id, List<QuizResponse> userQuizResponses) {
+        Optional<Quiz> quizOption = quizRepository.findById(id);
+        if (quizOption.isEmpty()) {
+            return ResponseEntity.status(HttpStatus.NOT_FOUND).build();
+        }
+
+        Quiz quiz = quizOption.get();
+        List<Question> questionFromDB = quiz.getQuestion() != null ? quiz.getQuestion() : Collections.emptyList();
+
+        Map<Long, Long> correctQuestionAndAnswerByQuiz = new HashMap<>();
+        for (Question question : questionFromDB) {
+            List<Answer> answersFromDB = question.getAnswers() != null ? question.getAnswers() : Collections.emptyList();
+            for (Answer answer : answersFromDB) {
+                if (answer.isCorrect()) {
+                    correctQuestionAndAnswerByQuiz.put(question.getId(), answer.getId());
+                    break;
+                }
+            }
+        }
+
+        Integer correctAnswerCount = 0;
+        if (userQuizResponses != null) {
+            for (QuizResponse userQuizResponse : userQuizResponses) {
+                Long correctAnswerId = correctQuestionAndAnswerByQuiz.get(userQuizResponse.getQuestion_id());
+                if (correctAnswerId != null && correctAnswerId.equals(userQuizResponse.getAnswer_id())) {
+                    correctAnswerCount++;
+                }
+            }
+        }
+
+        return new ResponseEntity<>(correctAnswerCount, HttpStatus.OK);
     }
 }
